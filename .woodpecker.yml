@@ -49,6 +49,9 @@ steps:
       - uv build
       - uvx twine check dist/*
       - python3 -m zipfile -l dist/*.whl | grep -q 'notex/templates/note/template.tex'
+      - (cd dist && sha256sum *) > checksums.txt
+      # Codeberg's runner denies access to files uv build writes here, opening it.
+      - chmod -R a+rX dist checksums.txt
 
   - name: release
     image: ghcr.io/astral-sh/uv:python3.13-trixie
@@ -64,7 +67,6 @@ steps:
           exit 1
         fi
       - uv publish
-      - (cd dist && sha256sum *) > checksums.txt
     when:
       - event: tag
 
