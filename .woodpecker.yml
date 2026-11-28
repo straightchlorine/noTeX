@@ -10,34 +10,32 @@ clone:
 
 steps:
   - name: python 3.11
-    image: ghcr.io/astral-sh/uv:python3.11-bookworm
+    image: ghcr.io/astral-sh/uv:python3.11-trixie
     commands:
       - uv run --locked pytest
 
   - name: python 3.12
-    image: ghcr.io/astral-sh/uv:python3.12-bookworm
+    image: ghcr.io/astral-sh/uv:python3.12-trixie
     commands:
       - uv run --locked pytest
 
   - name: python 3.13
-    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    image: ghcr.io/astral-sh/uv:python3.13-trixie
     commands:
       - uv run --locked pytest
 
   - name: python 3.14
-    image: ghcr.io/astral-sh/uv:python3.14-bookworm
+    image: ghcr.io/astral-sh/uv:python3.14-trixie
     commands:
       - uv run --locked pytest
 
   - name: python 3.15
-    image: ghcr.io/astral-sh/uv:python3.14-bookworm
-    pull: true
+    image: ghcr.io/astral-sh/uv:python3.15-trixie
     commands:
-      - uv python install 3.15
-      - uv run --locked --python 3.15 pytest
+      - uv run --locked pytest
 
   - name: lint
-    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    image: ghcr.io/astral-sh/uv:python3.13-trixie
     commands:
       - uv run --locked ruff format --check .
       - uv run --locked ruff check .
@@ -45,7 +43,7 @@ steps:
       - uv run --locked yamllint --strict .
 
   - name: build
-    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    image: ghcr.io/astral-sh/uv:python3.13-trixie
     commands:
       - rm -rf dist
       - uv build
@@ -53,7 +51,7 @@ steps:
       - python3 -m zipfile -l dist/*.whl | grep -q 'notex/templates/note/template.tex'
 
   - name: release
-    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    image: ghcr.io/astral-sh/uv:python3.13-trixie
     environment:
       UV_PUBLISH_TOKEN:
         from_secret: pypi_token
