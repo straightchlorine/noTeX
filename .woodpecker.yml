@@ -49,15 +49,14 @@ steps:
       - uv build
       - uvx twine check dist/*
       - python3 -m zipfile -l dist/*.whl | grep -q 'notex/templates/note/template.tex'
-      - (cd dist && sha256sum *) > checksums.txt
-      # Codeberg's runner denies access to files uv build writes here, opening it.
-      - chmod -R a+rX dist checksums.txt
 
   - name: release
     image: ghcr.io/astral-sh/uv:python3.13-trixie
     environment:
       UV_PUBLISH_TOKEN:
         from_secret: pypi_token
+      GITEA_TOKEN:
+        from_secret: gitea_token
     commands:
       # tag and pyproject.toml have to agree
       - |
@@ -66,19 +65,17 @@ steps:
           echo "tag $CI_COMMIT_TAG does not match pyproject.toml ($expected)"
           exit 1
         fi
-      - uv publish
-    when:
-      - event: tag
-
-  # the GitHub mirror copies this release once every file in checksums.txt is attached
-  - name: codeberg
-    image: woodpeckerci/plugin-release:1.0.0
-    settings:
-      api_key:
-        from_secret: gitea_token
-      files:
-        - dist/*
-        - checksums.txt
-      note: 'Published on PyPI: https://pypi.org/project/notex-cli/${CI_COMMIT_TAG#v}/'
+      - uv build -o /tmp/dist
+      - (cd /tmp/dist && sha256sum *) > /tmp/checksums.txt
+      - uv publish /tmp/dist/*
+      - |
+        api="$CI_FORGE_URL/api/v1/repos/$CI_REPO/releases"
+        note="Published on PyPI: https://pypi.org/project/notex-cli/$(uv version --short)/"
+        id=$(curl -fsS -H "Authorization: token $GITEA_TOKEN" -H 'Content-Type: application/json' \
+          -d "{\"tag_name\": \"$CI_COMMIT_TAG\", \"body\": \"$note\"}" "$api" |
+          python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+        for file in /tmp/dist/* /tmp/checksums.txt; do
+          curl -fsS -H "Authorization: token $GITEA_TOKEN" -F "attachment=@$file" "$api/$id/assets" >/dev/null
+        done
     when:
       - event: tag
