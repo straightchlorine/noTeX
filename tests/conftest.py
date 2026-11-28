@@ -6,6 +6,7 @@ configured through the environment as a user would configure notex.
 
 import datetime
 import io
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -77,6 +78,14 @@ def today_stamp() -> str:
 def terminal_stream() -> TerminalStream:
     """Return a stream that behaves like a terminal."""
     return TerminalStream()
+
+
+@pytest.fixture
+def tty_stdin(monkeypatch: pytest.MonkeyPatch) -> TerminalStream:
+    """Give the test a terminal on stdin, so the picker may reach for fzf."""
+    stream = TerminalStream()
+    monkeypatch.setattr(sys, 'stdin', stream)
+    return stream
 
 
 @pytest.fixture

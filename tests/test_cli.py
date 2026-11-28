@@ -1,6 +1,7 @@
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -92,6 +93,26 @@ def test_new_puts_the_session_in_the_kind_folder(root, make_folders, today_stamp
     assert printed_path(capsys) == root / f'm/1_term/s/lecture/02-{today_stamp}'
 
 
+def test_new_treats_the_kind_dot_as_the_subject_itself(root, make_folders, today_stamp, capsys):
+    make_folders(root, 'm/1_term/s/lecture/01-Sun-11-Oct-2026')
+
+    cli.main(['new', '-T', 'm/1_term', 's', '-k', '.'])
+
+    assert printed_path(capsys) == root / f'm/1_term/s/01-{today_stamp}'
+
+
+def test_new_asks_for_the_kind_folder_when_the_subject_has_one(
+    root, make_folders, today_stamp, monkeypatch, capsys
+):
+    make_folders(root, 'm/1_term/s/lecture/01-Sun-11-Oct-2026')
+    answers = {'subject> ': 's', 'where> ': 'lecture', 'template> ': 'none'}
+    monkeypatch.setattr('notex.terminal.pick', lambda prompt, _options, _query='': answers[prompt])
+
+    cli.main(['new', '-T', 'm/1_term'])
+
+    assert printed_path(capsys) == root / f'm/1_term/s/lecture/02-{today_stamp}'
+
+
 def test_new_fills_the_affiliation_from_the_environment(
     root, make_folders, author, monkeypatch, capsys
 ):
@@ -112,6 +133,45 @@ def test_new_escapes_the_author_for_latex(root, make_folders, monkeypatch, capsy
 
     created = printed_path(capsys)
     assert (created / 'note.tex').read_text().split('|')[1] == r'Ada \& Co\_1'
+
+
+def test_author_falls_back_to_git_when_notex_author_is_unset(
+    root, make_folders, monkeypatch, capsys
+):
+    make_folders(root, 'm/1_term/s')
+    monkeypatch.delenv('NOTEX_AUTHOR')
+    monkeypatch.setattr(cli, '_git_user_name', lambda: 'Grace Hopper')
+
+    cli.main(['new', '-T', 'm/1_term', 's', '-t', 'note'])
+
+    assert (printed_path(capsys) / 'note.tex').read_text().split('|')[1] == 'Grace Hopper'
+
+
+def test_author_falls_back_to_the_login_name_when_git_has_no_user_name(
+    root, make_folders, monkeypatch, capsys
+):
+    make_folders(root, 'm/1_term/s')
+    monkeypatch.delenv('NOTEX_AUTHOR')
+    monkeypatch.setenv('USER', 'ada')
+    monkeypatch.setattr(cli, '_git_user_name', lambda: '')
+
+    cli.main(['new', '-T', 'm/1_term', 's', '-t', 'note'])
+
+    assert (printed_path(capsys) / 'note.tex').read_text().split('|')[1] == 'ada'
+
+
+def test_git_user_name_strips_the_answer_of_git(monkeypatch):
+    monkeypatch.setattr(
+        cli.subprocess, 'run', Mock(return_value=SimpleNamespace(stdout=' Ada \n'))
+    )
+
+    assert cli._git_user_name() == 'Ada'
+
+
+def test_git_user_name_is_empty_when_git_is_missing(monkeypatch):
+    monkeypatch.setattr(cli.subprocess, 'run', Mock(side_effect=OSError('no git')))
+
+    assert cli._git_user_name() == ''
 
 
 def test_new_turns_dashes_and_underscores_of_the_subject_into_spaces_in_the_title(
@@ -251,6 +311,17 @@ def test_new_names_the_offending_value_when_it_rejects_a_subject(root, make_fold
 
     expected = "Error: invalid subject 'a/b': must be a single folder name\n"
     assert capsys.readouterr().err == expected
+
+
+def test_new_refuses_a_session_path_that_is_already_taken(root, make_folders, today_stamp, capsys):
+    make_folders(root, 'm/1_term/s')
+    # a stray file is not a session, so the next name is 01 and the file already has it
+    (root / 'm/1_term/s' / f'01-{today_stamp}').write_text('not a session')
+
+    status = run_failing(['new', '-T', 'm/1_term', 's'])
+
+    assert status == 1
+    assert capsys.readouterr().err == f'Error: {root}/m/1_term/s/01-{today_stamp} already exists\n'
 
 
 def test_new_rejects_a_term_outside_the_root_by_name(root, capsys):
@@ -444,6 +515,14 @@ def test_ls_overview_of_the_term_with_the_newest_session_needs_no_option(
 # go
 
 
+@pytest.mark.usefixtures('no_picker')
+def test_go_says_so_when_there_is_nothing_to_pick(root, capsys):
+    status = run_failing(['go'])
+
+    assert status == 1
+    assert capsys.readouterr().err == f'Error: no sessions or subjects under {root}\n'
+
+
 @pytest.mark.usefixtures('pick_first_option')
 def test_go_prints_the_path_of_the_picked_session(root, make_folders, capsys):
     make_folders(root, 'm/1_term/a/01-Sun-11-Oct-2026')
@@ -481,7 +560,8 @@ def test_go_offers_sessions_newest_first_then_subjects(root, make_folders, monke
     ]
 
 
-def test_go_refuses_an_answer_that_is_not_a_folder(root, monkeypatch, capsys):
+def test_go_refuses_an_answer_that_is_not_a_folder(root, make_folders, monkeypatch, capsys):
+    make_folders(root, 'm/1_term/a')
     monkeypatch.setattr('notex.terminal.pick', lambda *_arguments, **_keywords: 'typo')
 
     status = run_failing(['go'])
@@ -490,7 +570,8 @@ def test_go_refuses_an_answer_that_is_not_a_folder(root, monkeypatch, capsys):
     assert capsys.readouterr().err == f'Error: not a directory: {root}/typo\n'
 
 
-def test_go_refuses_a_folder_outside_the_root(root, tmp_path, monkeypatch, capsys):
+def test_go_refuses_a_folder_outside_the_root(root, make_folders, tmp_path, monkeypatch, capsys):
+    make_folders(root, 'm/1_term/a')
     (tmp_path / 'outside').mkdir()
     monkeypatch.setattr('notex.terminal.pick', lambda *_arguments, **_keywords: '../outside')
 
@@ -501,6 +582,13 @@ def test_go_refuses_a_folder_outside_the_root(root, tmp_path, monkeypatch, capsy
 
 
 # parser
+
+
+def test_the_help_explains_the_default_command_and_the_environment_settings():
+    help_text = cli._build_parser().format_help()
+
+    assert 'without a command' in help_text.lower()
+    assert 'NOTEX_ROOT' in help_text
 
 
 def test_every_argument_and_subcommand_has_a_help_text():

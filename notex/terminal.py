@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
+from contextlib import suppress
 from typing import NamedTuple, NoReturn, TextIO
 
 __all__ = [
@@ -109,12 +110,19 @@ def print_path(relative_path: str) -> None:
     print(paint(sys.stdout, DIM, prefix) + name)
 
 
-def print_table(rows: Sequence[Sequence[Cell]], *, right_aligned_column: int) -> None:
+def print_table(
+    rows: Sequence[Sequence[Cell]], *, right_aligned_column: int | None = None
+) -> None:
     """Print rows of cells to stdout as aligned columns; the first row is the header.
 
     Text is padded to the column width before it is painted, because the invisible colour
-    codes would otherwise count towards the width. The last column is not padded.
+    codes would otherwise count towards the width. A column named in `right_aligned_column`
+    is padded on the left, and the last column is not padded at all. Every row has to hold as
+    many cells as the first, and no rows print nothing.
     """
+    if not rows:
+        return
+
     column_count = len(rows[0])
     widths = [max(len(row[index].text) for row in rows) for index in range(column_count)]
 
@@ -135,10 +143,13 @@ def print_table(rows: Sequence[Sequence[Cell]], *, right_aligned_column: int) ->
 def pick(prompt: str, options: Sequence[str], query: str = '') -> str:
     """Let the user choose one of `options`, or type a name that is not among them.
 
-    `query` pre-filters the choices. A cancelled prompt exits with EXIT_CANCELLED.
+    `query` pre-filters the choices. A cancelled prompt exits with EXIT_CANCELLED. fzf is
+    used only when it is installed and a terminal is there to draw on, so a caller without
+    one gets the numbered prompt instead of fzf's own error.
     """
-    if shutil.which('fzf'):
-        return _pick_with_fzf(prompt, options, query)
+    if shutil.which('fzf') and sys.stdin.isatty():
+        with suppress(OSError):
+            return _pick_with_fzf(prompt, options, query)
     return _pick_by_number(prompt, options, query)
 
 
@@ -186,7 +197,7 @@ def _pick_by_number(prompt: str, options: Sequence[str], query: str) -> str:
     if not answer:
         sys.exit(EXIT_CANCELLED)
 
-    # isdecimal, not isdigit: a superscript such as ² is a digit that int() cannot read
+    # isdecimal, not isdigit: a superscript digit is not one int() can read
     if answer.isdecimal():
         number = int(answer)
         if 0 < number <= len(shown):

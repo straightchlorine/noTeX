@@ -63,6 +63,14 @@ def test_create_session_escapes_values_for_latex(tmp_path, templates):
     assert (folder / 'note.tex').read_text().split('|')[1] == r'Ada \& Co\_1'
 
 
+def test_create_session_makes_the_missing_parents_for_a_template(tmp_path, templates):
+    folder = tmp_path / 'degree' / 'term' / 'subject' / '01-Sun-11-Oct-2026-note'
+
+    scaffold.create_session(folder, templates / 'note', VALUES)
+
+    assert (folder / 'note.tex').read_text() == 'nlp|Ada||<nTeX>[other]'
+
+
 def test_create_session_does_not_copy_git_metadata(tmp_path, templates):
     (templates / 'note' / '.git').write_text('gitdir: elsewhere')
     folder = tmp_path / 'session'

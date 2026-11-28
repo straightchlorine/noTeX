@@ -33,9 +33,9 @@ dependencies = []
 notex = "notex.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/straightchlorine/noTeX"
-Source = "https://github.com/straightchlorine/noTeX"
-Issues = "https://github.com/straightchlorine/noTeX/issues"
+Homepage = "https://codeberg.org/piotrkrzysztof/noTeX"
+Source = "https://codeberg.org/piotrkrzysztof/noTeX"
+Issues = "https://codeberg.org/piotrkrzysztof/noTeX/issues"
 
 [dependency-groups]
 dev = [

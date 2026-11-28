@@ -99,11 +99,12 @@ def explicit_counter(name: str) -> int:
 
 
 def find_sessions(folder: Path, depth: int = SUBJECT_DEPTH) -> Iterator[Session]:
-    """Yield the sessions in `folder`, descending at most `depth` levels, in name order.
+    """Yield the sessions in `folder`, descending at most `depth` levels.
 
-    Hidden folders are skipped. A session is never searched for further sessions, and a
-    symlink that is not itself a session is not followed, so a link cannot pull another
-    tree into the scan.
+    Each folder is walked in name order: its sessions come out in that order, and a folder
+    that is not a session is searched the same way one level down. Hidden folders are
+    skipped. A session is never searched for further sessions, and a symlink that is not
+    itself a session is not followed, so a link cannot pull another tree into the scan.
     """
     for child in visible_subdirectories(folder):
         found_date = session_date(child.name)
@@ -156,8 +157,9 @@ def newest_term(root: Path) -> Path | None:
 def next_session_name(parent: Path, template: str | None, today: datetime.date) -> str:
     """Return the folder name for the next session in `parent`, e.g. 04-Sun-15-Nov-2026-note.
 
-    The number is one more than the larger of the sessions already in `parent` and the
-    highest counter among their names, so a gap left by a deleted session is not reused.
+    The number is one more than the larger of the number of sessions in `parent` and the
+    highest counter written in their names, so a gap left by a deleted session below that
+    highest number stays empty, while the number of a deleted last session comes back.
     """
     existing = [session.path.name for session in find_sessions(parent, depth=1)]
     counters = [explicit_counter(name) for name in existing]

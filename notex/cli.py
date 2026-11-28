@@ -73,7 +73,13 @@ def _git_user_name() -> str:
 
 def _build_parser() -> argparse.ArgumentParser:
     """Build the argument parser with its three subcommands."""
-    parser = argparse.ArgumentParser(prog='notex', description='Dated LaTeX note folders.')
+    epilog = (
+        'Without a command notex runs new. NOTEX_ROOT, NOTEX_TEMPLATES, NOTEX_AUTHOR and '
+        'NOTEX_AFFILIATION configure the folders and the values; the README describes them.'
+    )
+    parser = argparse.ArgumentParser(
+        prog='notex', description='Dated LaTeX note folders.', epilog=epilog
+    )
     parser.add_argument('--version', action='version', version=f'%(prog)s {__version__}')
 
     # the destination is called cmd because argparse names it in its error messages
@@ -166,6 +172,8 @@ def _command_go(arguments: argparse.Namespace, root: Path) -> None:
     """Let the user pick any session or subject folder and print its path."""
     terms = sessions.term_folders(root)
     choices = _sessions_newest_first(root, terms) + _subjects(root, terms)
+    if not choices:
+        terminal.die(f'no sessions or subjects under {root}')
     chosen = terminal.pick('go> ', choices, arguments.query or '')
     path = root / chosen
     if not path.is_dir():
@@ -188,8 +196,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         _command_new(arguments, root, _templates_dir())
     elif arguments.cmd == 'ls':
         _command_ls(arguments, root)
-    else:
+    elif arguments.cmd == 'go':
         _command_go(arguments, root)
+    else:  # the parser offers exactly the three commands above
+        raise AssertionError(f'unhandled command {arguments.cmd!r}')
 
 
 def _resolve_term(root: Path, requested: str | None) -> Path:

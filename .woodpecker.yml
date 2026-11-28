@@ -9,16 +9,31 @@ clone:
       recursive: true
 
 steps:
-  - name: check
+  - name: python 3.11
+    image: ghcr.io/astral-sh/uv:python3.11-bookworm
+    commands:
+      - uv run --locked pytest
+
+  - name: python 3.12
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm
+    commands:
+      - uv run --locked pytest
+
+  - name: python 3.13
     image: ghcr.io/astral-sh/uv:python3.13-bookworm
     commands:
       - uv run --locked pytest
 
-  # the floor of requires-python; the wheel has to import and pass here too
-  - name: floor
-    image: ghcr.io/astral-sh/uv:python3.11-bookworm
+  - name: python 3.14
+    image: ghcr.io/astral-sh/uv:python3.14-bookworm
     commands:
       - uv run --locked pytest
+
+  - name: python 3.15
+    image: ghcr.io/astral-sh/uv:python3.14-bookworm
+    commands:
+      - uv python install 3.15
+      - uv run --locked --python 3.15 pytest
 
   - name: lint
     image: ghcr.io/astral-sh/uv:python3.13-bookworm
@@ -31,11 +46,9 @@ steps:
   - name: build
     image: ghcr.io/astral-sh/uv:python3.13-bookworm
     commands:
-      # a reused workspace can still hold dist/ from an earlier run
       - rm -rf dist
       - uv build
       - uvx twine check dist/*
-      # a wheel without the bundled templates cannot create a session from one
       - python3 -m zipfile -l dist/*.whl | grep -q 'notex/templates/note/template.tex'
 
   - name: release

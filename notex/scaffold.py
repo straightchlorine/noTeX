@@ -35,13 +35,12 @@ def create_session(folder: Path, template: Path | None, values: Mapping[str, str
     refused rather than emptied, and a failed attempt leaves nothing behind, so the caller
     sees what went wrong and keeps whatever was already on disk.
     """
-    if folder.exists():
-        raise FileExistsError(f'{folder} already exists')
+    # mkdir is the claim on the folder: an existing one fails here, before anything is
+    # written, and a folder made by this call is the only one the cleanup below may remove
+    folder.mkdir(parents=True)
 
     try:
-        if template is None:
-            folder.mkdir(parents=True)
-        else:
+        if template is not None:
             _copy_template(template, folder, values)
     except (OSError, UnicodeError):
         shutil.rmtree(folder, ignore_errors=True)
@@ -54,13 +53,13 @@ def latex_escape(text: str) -> str:
 
 
 def _copy_template(template: Path, folder: Path, values: Mapping[str, str]) -> None:
-    """Copy the template into `folder`, name its main file after it and fill that file in."""
-    # a copied template must not drag its own .git along
-    shutil.copytree(template, folder, ignore=shutil.ignore_patterns('.git'))
+    """Copy the template into the empty `folder`, name its main file after it, fill it in."""
+    # a copied template must not drag its own .git along; the folder is already there
+    shutil.copytree(template, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.git'))
 
     unnamed_main_file = folder / TEMPLATE_MAIN_FILE
     main_file = folder / f'{template.name}.tex'
-    if unnamed_main_file.exists():
+    if unnamed_main_file.exists() and unnamed_main_file != main_file:
         unnamed_main_file.rename(main_file)
     if main_file.exists():
         _fill_placeholders(main_file, values)

@@ -2,6 +2,7 @@ import io
 import os
 import re
 import sys
+from unittest.mock import Mock
 
 import pytest
 
@@ -78,10 +79,16 @@ def test_print_table_pads_before_painting_and_right_aligns_one_column(
 def test_print_table_does_not_pad_the_last_column(capsys):
     rows = [[terminal.Cell('A'), terminal.Cell('B')], [terminal.Cell('long'), terminal.Cell('x')]]
 
-    # there is no column 2, so no column is right-aligned
-    terminal.print_table(rows, right_aligned_column=2)
+    # no column is right-aligned unless one is named
+    terminal.print_table(rows)
 
     assert capsys.readouterr().out == 'A     B\nlong  x\n'
+
+
+def test_print_table_of_no_rows_prints_nothing(capsys):
+    terminal.print_table([])
+
+    assert capsys.readouterr().out == ''
 
 
 def test_print_path_dims_the_folder_part(monkeypatch, terminal_stream):
@@ -105,8 +112,9 @@ def test_print_path_of_a_bare_name_leaves_out_the_slash(monkeypatch, terminal_st
 
 
 @pytest.fixture
-def fake_fzf(tmp_path, monkeypatch):
+def fake_fzf(tmp_path, monkeypatch, tty_stdin):
     """Put a stub `fzf` first on PATH; it records its arguments and prints a canned answer."""
+    assert tty_stdin.isatty()  # the stub stands in for fzf, which needs a terminal
 
     def install(output, exit_status):
         bin_dir = tmp_path / 'bin'
@@ -168,6 +176,25 @@ def test_pick_with_fzf_exits_with_130_when_cancelled(fake_fzf):
     assert raised.value.code == terminal.EXIT_CANCELLED == 130
 
 
+def test_pick_falls_back_to_numbers_when_there_is_no_terminal(monkeypatch, capsys):
+    monkeypatch.setattr(terminal.shutil, 'which', lambda _name: '/usr/bin/fzf')
+    monkeypatch.setattr(sys, 'stdin', io.StringIO('1\n'))
+
+    chosen = terminal.pick('p> ', ['only'])
+
+    assert chosen == 'only'
+    assert capsys.readouterr().err == '  1 only\np> '
+
+
+@pytest.mark.usefixtures('tty_stdin')
+def test_pick_falls_back_to_numbers_when_fzf_cannot_run(monkeypatch):
+    monkeypatch.setattr(terminal.shutil, 'which', lambda _name: '/usr/bin/fzf')
+    monkeypatch.setattr(terminal, '_pick_with_fzf', Mock(side_effect=OSError('no fzf')))
+    monkeypatch.setattr(terminal, '_pick_by_number', Mock(return_value='typed'))
+
+    assert terminal.pick('p> ', ['only']) == 'typed'
+
+
 @pytest.fixture
 def without_fzf(monkeypatch):
     monkeypatch.setenv('PATH', '/nonexistent')
@@ -198,11 +225,11 @@ def test_pick_by_number_returns_a_typed_name_as_it_is(monkeypatch):
 
 @pytest.mark.usefixtures('without_fzf')
 def test_pick_by_number_returns_an_odd_digit_as_typed(monkeypatch):
-    answer_with(monkeypatch, '²\n')
+    answer_with(monkeypatch, '\u00b2\n')
 
     chosen = terminal.pick('p> ', ['first'])
 
-    assert chosen == '²'
+    assert chosen == '\u00b2'
 
 
 @pytest.mark.usefixtures('without_fzf')
