@@ -97,11 +97,6 @@ name = notex.next_session_name(term / 'nlp', None, datetime.date.today())
 notex.create_session(term / 'nlp' / name, None, {})
 ```
 
-## Development
-
-`uv sync`, then `just check` (format, lint, types, YAML, tests) and `just fmt` (needs
-`yamlfmt` on `PATH`).
-
 ---
 
 <div align="center">
