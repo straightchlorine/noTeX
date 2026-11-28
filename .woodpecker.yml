@@ -31,6 +31,8 @@ steps:
   - name: build
     image: ghcr.io/astral-sh/uv:python3.13-bookworm
     commands:
+      # a reused workspace can still hold dist/ from an earlier run
+      - rm -rf dist
       - uv build
       - uvx twine check dist/*
       # a wheel without the bundled templates cannot create a session from one
@@ -50,7 +52,8 @@ steps:
           echo "tag $CI_COMMIT_TAG does not match pyproject.toml ($expected)"
           exit 1
         fi
-      - uv build
+      # publish what the build step made and checked; building again would rewrite dist/,
+      # and that step's container may not own the files the build step left there
       - uv publish
     when:
       - event: tag

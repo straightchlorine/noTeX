@@ -101,7 +101,9 @@ notex.create_session(term / 'nlp' / name, None, {})
 
 `uv sync`, then `just check` (format, lint, types, YAML, tests) and `just fmt` (needs
 `yamlfmt` on `PATH`). A `vX.Y.Z` tag matching `version` in `pyproject.toml` makes Woodpecker
-publish the wheel and sdist to PyPI, so the repository needs a `pypi_token` secret.
+publish the wheel and sdist to PyPI, so the repository needs a `pypi_token` secret. Push the
+same tag to the GitHub mirror and `.github/workflows/release.yml` waits for the files on
+PyPI, downloads them, checks their sha256 and creates the GitHub release.
 
 ---
 

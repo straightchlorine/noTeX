@@ -1,0 +1,77 @@
+name: Release
+
+# Releases are built on Codeberg, syncing via actions.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to mirror, e.g. v0.1.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  # a manual run takes over from an automatic one still waiting for PyPI
+  cancel-in-progress: true
+
+jobs:
+  copy:
+    name: Mirror the PyPI release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      PYPI: https://pypi.org/pypi/notex-cli
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad tag: $TAG"; exit 1; }
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      # the notes come from the annotated tag, so the tags have to be fetched
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # the release is complete once PyPI lists this version with both files
+      - name: Wait for the release on PyPI
+        run: |
+          for _ in $(seq 60); do
+            if curl -fs "$PYPI/$VERSION/json" -o release.json &&
+              [ "$(jq -r '.info.version' release.json)" = "$VERSION" ] &&
+              [ "$(jq '.urls | length' release.json)" -ge 2 ]; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::no PyPI release for $VERSION after 20 minutes"
+          exit 1
+
+      - name: Download and verify
+        run: |
+          mkdir dist
+          jq -r '.urls[] | "\(.digests.sha256)\t\(.filename)\t\(.url)"' release.json |
+            while IFS=$'\t' read -r digest name url; do
+              curl -fsSL "$url" -o "dist/$name"
+              echo "$digest  dist/$name" | sha256sum -c -
+            done
+
+      - name: Publish
+        run: |-
+          {
+            printf 'Published on PyPI: https://pypi.org/project/notex-cli/%s/\n' "$VERSION"
+            git tag -l --format='%(contents:body)' "$TAG"
+          } > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "$TAG" --notes-file notes.md --verify-tag
+          fi
