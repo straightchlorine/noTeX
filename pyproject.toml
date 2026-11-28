@@ -5,7 +5,7 @@ build-backend = "pdm.backend"
 
 [project]
 name = "notex-cli"
-version = "0.1.0"
+version = "0.1.1"
 description = "Dated note folders for university terms, optionally started from LaTeX templates."
 readme = "README.md"
 requires-python = ">=3.11"
