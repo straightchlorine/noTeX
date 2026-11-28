@@ -1,0 +1,3 @@
+[submodule "notex/templates"]
+	path = notex/templates
+	url = https://github.com/straightchlorine/latex-template.git

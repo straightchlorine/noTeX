@@ -1,0 +1,56 @@
+when:
+  - event: [push, pull_request, tag]
+
+# notex/templates is a submodule and ships inside the wheel, so the clone has to recurse.
+clone:
+  git:
+    image: woodpeckerci/plugin-git
+    settings:
+      recursive: true
+
+steps:
+  - name: check
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    commands:
+      - uv run --locked pytest
+
+  # the floor of requires-python; the wheel has to import and pass here too
+  - name: floor
+    image: ghcr.io/astral-sh/uv:python3.11-bookworm
+    commands:
+      - uv run --locked pytest
+
+  - name: lint
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    commands:
+      - uv run --locked ruff format --check .
+      - uv run --locked ruff check .
+      - uv run --locked mypy
+      - uv run --locked yamllint --strict .
+
+  - name: build
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    commands:
+      - uv build
+      - uvx twine check dist/*
+      # a wheel without the bundled templates cannot create a session from one
+      - python3 -m zipfile -l dist/*.whl | grep -q 'notex/templates/note/template.tex'
+
+  - name: release
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    depends_on: [check, floor, lint, build]
+    environment:
+      UV_PUBLISH_TOKEN:
+        from_secret: pypi_token
+    commands:
+      # tag and pyproject.toml have to agree
+      - |
+        expected="v$(uv version --short)"
+        if [ "$CI_COMMIT_TAG" != "$expected" ]; then
+          echo "tag $CI_COMMIT_TAG does not match pyproject.toml ($expected)"
+          exit 1
+        fi
+      - uv build
+      - uv publish
+    when:
+      - event: tag

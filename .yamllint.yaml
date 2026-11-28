@@ -1,0 +1,13 @@
+extends: default
+
+# uv run creates .venv before yamllint walks the tree; the build output is not source
+ignore: |
+  .venv/
+  .pdm-build/
+  dist/
+
+rules:
+  # the pipeline reads better with long, unwrapped lines; same choice as .yamlfmt.yaml
+  line-length: disable
+  # a leading `---` adds nothing, and no file here uses one
+  document-start: disable

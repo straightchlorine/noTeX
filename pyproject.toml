@@ -1,0 +1,105 @@
+[build-system]
+# older releases reject the SPDX string in `license`
+requires = ["pdm-backend>=2.4"]
+build-backend = "pdm.backend"
+
+[project]
+name = "notex-cli"
+version = "0.1.0"
+description = "Dated note folders for university terms, optionally started from LaTeX templates."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE", "notex/templates/LICENSE"]
+authors = [{name = "Piotr Krzysztof", email = "piotr@codextechnologies.org"}]
+keywords = ["latex", "notes", "university", "cli", "templates"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Education",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+]
+dependencies = []
+
+[project.scripts]
+notex = "notex.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/straightchlorine/noTeX"
+Source = "https://github.com/straightchlorine/noTeX"
+Issues = "https://github.com/straightchlorine/noTeX/issues"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4",
+    "pytest>=9.2",
+    "ruff>=0.17",
+    "yamllint>=1.38.0",
+]
+
+[tool.pdm.build]
+includes = ["notex"]
+excludes = ["notex/templates/.git", "notex/templates/.gitignore", "notex/templates/README.md"]
+source-includes = ["tests"]
+
+[tool.ruff]
+line-length = 99
+extend-exclude = ["notex/templates"]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint]
+ignore = ["S603", "S607"]  # git and fzf are found on PATH on purpose
+select = [
+    "E", "W",    # pycodestyle
+    "F",         # pyflakes
+    "I",         # import order
+    "N",         # naming
+    "D",         # docstrings
+    "ANN",       # type annotations
+    "UP",        # syntax the minimum Python already offers
+    "B", "A",    # likely bugs, shadowed builtins
+    "C4", "SIM", "RET", "PIE", "PERF", "FURB", "RUF",  # simpler equivalents
+    "C90", "PL", # complexity limits
+    "PTH",       # pathlib over os.path
+    "ARG",       # unused arguments
+    "ERA",       # commented-out code
+    "BLE",       # blind `except Exception`
+    "FBT",       # boolean positional arguments
+    "PT",        # pytest style
+    "S",         # security
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 8
+max-returns = 4
+max-statements = 30
+
+[tool.ruff.lint.per-file-ignores]
+# tests assert, use temp paths and stub programs; their names carry the documentation
+"tests/**" = ["D", "ANN", "S101", "S108", "PLR2004", "FBT"]
+
+[tool.mypy]
+strict = true
+files = ["notex"]
+python_version = "3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-config", "--strict-markers"]

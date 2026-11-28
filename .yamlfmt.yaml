@@ -1,0 +1,11 @@
+formatter:
+  type: basic
+  indent: 2
+  max_line_length: 0
+  # keep the blank lines that separate steps; this is why the pipeline uses list-style steps
+  retain_line_breaks: true
+  retain_line_breaks_single: true
+  # these two differ from ksef-cli/ryczalt-cli because yamllint --strict runs here:
+  # new-line-at-end-of-file and trailing-spaces would otherwise fail
+  trim_trailing_whitespace: true
+  eof_newline: true
