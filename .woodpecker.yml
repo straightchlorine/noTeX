@@ -52,5 +52,19 @@ steps:
           exit 1
         fi
       - uv publish
+      - (cd dist && sha256sum *) > checksums.txt
+    when:
+      - event: tag
+
+  # the GitHub mirror copies this release once every file in checksums.txt is attached
+  - name: codeberg
+    image: woodpeckerci/plugin-release:1.0.0
+    settings:
+      api_key:
+        from_secret: gitea_token
+      files:
+        - dist/*
+        - checksums.txt
+      note: 'Published on PyPI: https://pypi.org/project/notex-cli/${CI_COMMIT_TAG#v}/'
     when:
       - event: tag
