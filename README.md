@@ -10,7 +10,13 @@ Dated note folders for university terms, optionally started from LaTeX templates
 
 </div>
 
-<br>
+<p align="center">
+  <img src="https://codeberg.org/piotrkrzysztof/noTeX/raw/branch/master/docs/notex.png"
+       alt="Terminal: notex ls lists four subjects of a term with their session counts, notex new nlp -t note creates session 06 for 22 December 2026, and notex ls nlp lists all six nlp sessions."
+       width="600">
+</p>
+
+<p align="center"><sub>Made-up data.</sub></p>
 
 `notex` keeps a notes tree with one dated folder per session, creates the next one for a
 subject (empty or from a LaTeX template) and finds the older ones again. `notex new` prints
