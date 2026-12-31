@@ -22,43 +22,41 @@ jobs:
   copy:
     name: Copy the Codeberg release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-      SOURCE: https://codeberg.org/api/v1/repos/piotrkrzysztof/noTeX
+      SOURCE: https://codeberg.org/piotrkrzysztof/noTeX/releases
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      # the release is complete once every file named in checksums.txt is attached
+      # Woodpecker attaches checksums.txt last: once it is there, so is every file it names.
+      # Codeberg's API refuses curl (403), the download addresses do not.
       - name: Wait for the Codeberg release
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad tag: $TAG"; exit 1; }
-          for _ in $(seq 60); do
-            if curl -fs "$SOURCE/releases/tags/$TAG" -o release.json &&
-              sums=$(jq -r '.assets[] | select(.name == "checksums.txt") | .browser_download_url' release.json) &&
-              [ -n "$sums" ] && curl -fsSL "$sums" -o checksums.txt &&
-              missing=$(awk '{print $2}' checksums.txt | grep -vxF -f <(jq -r '.assets[].name' release.json) || true) &&
-              [ -z "$missing" ]; then
+          for _ in $(seq 120); do
+            if code=$(curl -sSL "$SOURCE/download/$TAG/checksums.txt" -o checksums.txt -w '%{http_code}') &&
+              [ "$code" = 200 ]; then
               exit 0
             fi
+            echo "no checksums.txt yet: HTTP $code"
             sleep 20
           done
-          echo "::error::no complete Codeberg release for $TAG after 20 minutes"
+          echo "::error::no complete Codeberg release for $TAG after 40 minutes (last answer: HTTP $code)"
           exit 1
 
       - name: Download and verify
         run: |
-          mkdir dist
-          jq -r '.assets[] | "\(.browser_download_url)\t\(.name)"' release.json |
-            while IFS=$'\t' read -r url name; do
-              curl -fsSL "$url" -o "dist/${name##*/}"
-            done
-          cd dist && sha256sum -c checksums.txt
+          mkdir dist && mv checksums.txt dist && cd dist
+          awk '{print $2}' checksums.txt | while read -r name; do
+            curl -fsSL --retry 5 --retry-all-errors "$SOURCE/download/$TAG/$name" -o "${name##*/}"
+          done
+          sha256sum -c checksums.txt
 
       - name: Publish
         run: |
-          jq -r '.body // "" | gsub("^\\s+|\\s+$"; "")' release.json > notes.md
-          printf '\nCopied from %s\n' "$(jq -r .html_url release.json)" >> notes.md
+          printf 'Published on PyPI: https://pypi.org/project/notex-cli/%s/\n\nCopied from %s\n' \
+            "${TAG#v}" "$SOURCE/tag/$TAG" > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
